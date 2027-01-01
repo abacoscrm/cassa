@@ -1,0 +1,3 @@
+# Cassa
+
+App interna.
