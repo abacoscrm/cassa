@@ -50,6 +50,7 @@ function route(r) {
   if (a === 'createUser') return withLock(function () { addUser(r.username, r.password, r.role); return true; });
   if (a === 'setRole') return withLock(function () { return setRole(u, r.username, r.role); });
   if (a === 'setPassword') return withLock(function () { return setPassword(u, r.username, r.password); });
+  if (a === 'deleteUser') return withLock(function () { return deleteUser(u, r.username); });
   throw new Error('unknown_action');
 }
 
@@ -146,6 +147,14 @@ function setRole(me, username, role) {
   var u = rows('users').filter(function (x) { return String(x.username) === username; })[0];
   if (!u) throw new Error('invalid');
   setCells('users', u._row, role === 'blocked' ? { role: role, token: '', exp: 0 } : { role: role });
+  return true;
+}
+function deleteUser(me, username) {
+  username = cleanUser(username);
+  if (username === me.username) throw new Error('forbidden');      // an admin cannot delete themselves
+  var u = rows('users').filter(function (x) { return String(x.username) === username; })[0];
+  if (!u) throw new Error('invalid');
+  sh('users').deleteRow(u._row);                 // past sales and presence keep the name as text
   return true;
 }
 function setPassword(me, username, password) {
