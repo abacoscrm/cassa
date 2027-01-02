@@ -43,7 +43,7 @@ function route(r) {
   if (a === 'voidSale') return withLock(function () { return voidSale(u, r.id); });
 
   if (u.role !== 'admin') throw new Error('forbidden');   // everything below is admin only
-  if (a === 'saveProduct') return withLock(function () { return saveProduct(u, r.product, r.receipt); });
+  if (a === 'saveProduct') return withLock(function () { return saveProduct(u, r.product, r.receipt, r.receipts); });
   if (a === 'deleteProduct') return withLock(function () { return deleteProduct(r.id); });
   if (a === 'importProducts') return withLock(function () { return importProducts(u, r.items, r.store); });
   if (a === 'saveSettings') return withLock(function () { return saveSettings(r.patch); });
@@ -338,7 +338,7 @@ function cleanQty(qty, vs) {
   vs.forEach(function (v) { var q = Math.trunc(num(qty && qty[v.id])); if (q && Math.abs(q) <= 100000) { out[v.id] = q; n++; } });
   return n ? out : null;
 }
-function saveProduct(u, p, receipt) {
+function saveProduct(u, p, receipt, receipts) {
   if (!p) throw new Error('invalid');
   var name = str(p.name, 80).trim(); if (!name) throw new Error('invalid');
   var c = cleanVariants(p.variants);
@@ -351,10 +351,12 @@ function saveProduct(u, p, receipt) {
     id = Utilities.getUuid();
     append('products', { id: id, name: name, category: str(p.category, 30), variants: JSON.stringify(c.vs), costs: JSON.stringify(c.costs), created: Date.now() });
   }
-  if (receipt && STORES.indexOf(receipt.store) >= 0) {
-    var q = cleanQty(receipt.qty, c.vs);
-    if (q) append('receipts', { id: Utilities.getUuid(), pid: id, store: receipt.store, at: Date.now(), qty: JSON.stringify(q), by: u.username });
-  }
+  var list = Array.isArray(receipts) ? receipts.slice(0, STORES.length) : (receipt ? [receipt] : []);   // one line per shop: new stock, or a move between shops
+  list.forEach(function (rc) {
+    if (!rc || STORES.indexOf(rc.store) < 0) return;
+    var q = cleanQty(rc.qty, c.vs);
+    if (q) append('receipts', { id: Utilities.getUuid(), pid: id, store: rc.store, at: Date.now(), qty: JSON.stringify(q), by: u.username });
+  });
   return { id: id };
 }
 function deleteProduct(id) {
